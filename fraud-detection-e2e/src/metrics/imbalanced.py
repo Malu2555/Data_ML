@@ -152,3 +152,60 @@ def f_beta_score(
     if denom == 0.0:
          return 0.0
     return float(((1.0 + beta_sq) * tp) / denom)
+
+def matthews_corrcoef(
+        y_true: ArrayLike,
+        y_prob: ArrayLike,
+        threshold: float = 0.5,
+) -> float:
+    """Compute Matthews Correlation Coefficient(MCC) in [-1.0, 1.0]."""
+    if not (0.0 <= threshold <= 1.0):
+        raise ValueError("threshold must be between 0.0 and 1.0.")
+
+    y_t, y_p = _validate_inputs(y_true, y_prob, require_probabilities=True)
+    y_pred = (y_p >= threshold).astype(np.int64)
+
+    # Extract all four confusion matrix quadrants as  python ints to  prevent int32 overflow
+    tp = int(np.sum((y_t == 1) & (y_pred == 1)))
+    tn = int(np.sum((y_t == 0) & (y_pred == 0)))
+    fp = int(np.sum((y_t == 0) & (y_pred == 1)))
+    fn = int(np.sum((y_t == 1) & (y_pred == 0)))
+
+    # Return 0.0 if any row/column sum is zero ( e.g model predicts only one class)
+    denom = np.sqrt(float((tp + fp) * (tp + fn) * (tn + fp) * (tn + fn)))
+    if denom == 0.0:
+        return 0.0
+
+    return float(((tp * tn) - (fp * fn)) / denom)
+
+def expected_calibration_error(
+        y_true: ArrayLike,
+        y_prob: ArrayLike,
+        n_bins: int = 10,
+) -> float:
+    """Compute Expected Calibration Error (ECE) across uniform  probability bins"""
+    if n_bins < 1:
+        raise ValueError("n_bins must be atleast 1.")
+
+    y_t, y_p = _validate_inputs(y_true, y_prob, require_probabilities=True)
+    bin_edges = np.linspace(0.0, 1.0, n_bins + 1)
+    ece = 0.0
+    n_total = len(y_t)
+
+    for i in range(n_bins):
+        #Include right boundary (1.0) only  in the final  bin so exact 1.0 scores aren't dropped
+        if i == n_bins - 1:
+            mask = (y_p >= bin_edges[i]) & (y_p <= bin_edges[i + 1])
+        else:
+            mask = (y_p >= bin_edges[i]) & (y_p < bin_edges [i + 1])
+
+        bin_count = int(np.sum(mask))
+        if bin_count > 0:
+            # Weight each bin's calibration gap  by its share of total transactions
+            avg_confidence = float( np.mean(y_p[mask]))
+            avg_accuracy = float(np.mean(y_t[mask]))
+            ece += (bin_count / n_total) * abs(avg_confidence - avg_accuracy)
+    return float(ece)
+    """Casting tp, tn, fp and fn to native Python int before multiplying inside denom is
+    especially valuable on large imbalanced datasets-It avoids silent 32-bit integer overflow on
+    Windows Numpy builds"""

@@ -15,6 +15,8 @@ from src.metrics.imbalanced import (
     precision_recall_f1,
     specificity_score,
     f_beta_score,
+    expected_calibration_error,
+    matthews_corrcoef,
 )
 
 
@@ -122,3 +124,49 @@ def test_f_beta_score_invalid_params() -> None:
         f_beta_score([0, 1], [0.2, 0.8], beta=0.0)
     with pytest.raises(ValueError, match="threshold"):
         f_beta_score([0 , 1], [0.2, 0.8], beta=1.0,threshold= -0.1)
+
+def test_matthews_corrcoef_perfect_and_inverse() -> None:
+    y_true = [0, 0, 1, 1]
+    assert matthews_corrcoef(y_true, [0.1, 0.2, 0.8, 0.9], threshold=0.5) == pytest.approx(1.0)
+    assert matthews_corrcoef(y_true, [0.9, 0.8, 0.1, 0.2], threshold=0.5) == pytest.approx(-1.0)
+
+
+def test_matthews_corrcoef_imbalanced_case() -> None:
+    y_true = [0, 0, 0, 0, 1, 1]
+    y_prob = [0.1, 0.2,0.8,0.3,0.9,0.4]
+    # At threshold=0.5 -> y_pred = [0,0,1,0,1,0] -> TP=1,TN=3,FP=1,FN=1
+    # numerator = (1 * 3) - (1 * 1) = 2: denom = sqrt( 2* 2 * 4 * 4 * 4) = 8 -> 2 / 8 = 0.25
+    assert matthews_corrcoef(y_true, y_prob, threshold= 0.5) == pytest.approx(0.25)
+
+
+def test_mathews_corrcoef_single_class_prediction_returns_zero() -> None:
+    y_true = [0, 0, 1, 1]
+    # All predictions are 0 -> TP=0, FP=0 -> Denominator is 0 -> returns 0.0 safely
+    assert matthews_corrcoef(y_true, [0.1, 0.2, 0.3, 0.4], threshold=0.5) == 0.0    
+
+def test_matthews_corrcoef_invalid_threshold() -> None:
+    with pytest.raises(ValueError, match="threshold"):
+        matthews_corrcoef([0, 1], [0.2, 0.8], threshold = 1.2)
+
+
+def test_expected_calibration_error_perfect_calibration() -> None:
+    # Bin [0.2, 0.4] : avg_conf = 0.25, actual fraud rate = 1/4= 0.25 -> gap = 0.0
+    # Bin [0.6, 0.8]  : avg_conf = 0.75, actual  fraud rate = 3/4 = 0.75 -> gap = 0.0
+    y_true = [1, 0, 0, 0, 1, 1, 1, 0]
+    y_prob= [0.25, 0.25, 0.25, 0.25, 0.75, 0.75, 0.75, 0.75]
+    assert expected_calibration_error(y_true, y_prob, n_bins=5) == pytest.approx(0.0)
+
+
+def test_expected_calibration_error_known_gap_and_boundary() -> None:
+    # 2 bins: [0.0, 0.5] and [0.5, 1.0] ( verifies exact 1.0 is  included in the last bin)
+    y_true = [0, 1, 0, 1]
+    y_prob = [0.1, 0.3, 0.8, 1.0]
+    # Bin 1 [0.0,0.5] : 2 items,avg_conf = 0.2, avg_acc = 0.5 -> weight 0.5 * /0.2 - 0.5/ = 0.15
+    # Bin 2 [0.5, 1.0]: 2 items, avg_conf = 0.9, avg_acc = 0.5 -> weight 0.5 * /0.9 - 0.5/ = 0.20
+    # Total ECE = 0.15 + 0.20 = 0.35
+    assert expected_calibration_error(y_true, y_prob, n_bins=2) == pytest.approx(0.35)
+
+def test_expected_calibration_error_invalid_bins() -> None:
+        with pytest.raises(ValueError, match="n_bins"):
+            expected_calibration_error([0, 1], [0.2, 0.8], n_bins=0)
+
