@@ -13,6 +13,7 @@ from src.metrics.imbalanced import (
     pr_auc_score,
     precision_at_k,
     precision_recall_f1,
+    specificity_score,
 )
 
 
@@ -82,5 +83,19 @@ def test_invalid_inputs_raise_value_error(y_true: list, y_prob: list) -> None:
     with pytest.raises(ValueError):
         precision_recall_f1(y_true, y_prob)
 
+def test_specificity_score_basic() -> None:
+    y_true = [0,0,0,1,1]
+    y_prob = [0.1,0.4,0.8,0.9,0.2]
+    #At threshold = 0.5 -> y_pred = [0,0,1,1,0]
+    assert specificity_score(y_true,y_prob, threshold = 0.5) == pytest.approx(2.0 / 3.0)
 
+def test_specificity_score_custom_threshold() -> None:
+    y_true = [0,0,0,1]
+    y_prob = [0.2,0.6,0.7,0.9]
+    #At threshold = 0.65 -> y_pred = [0,0,1,1] -> TN = 2, FP = 1 -> 2/3
+    assert specificity_score(y_true, y_prob, threshold = 0.65) == pytest.approx(2.0 / 3.0)
+
+def test_specificity_score_zero_negatives() -> None:
+    with pytest.raises(ValueError, match="threshold"):
+        specificity_score([0, 1], [0.2, 0.8], threshold = 1.5)
 

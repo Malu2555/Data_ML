@@ -49,6 +49,7 @@ def precision_recall_f1(
     tp = int(np.sum((y_t == 1) & (y_pred == 1)))
     fp = int(np.sum((y_t == 0) & (y_pred == 1)))
     fn = int(np.sum((y_t == 1) & (y_pred == 0)))
+    
 
     precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
     recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
@@ -104,3 +105,23 @@ def precision_at_k(y_true: ArrayLike, y_prob: ArrayLike, k: int) -> float:
 
     top_k_idx = np.argsort(y_p * -1.0, kind="stable")[:k]
     return float(np.mean(y_t[top_k_idx] == 1))
+
+def specificity_score(
+        y_true: ArrayLike,
+        y_prob: ArrayLike,
+        threshold: float = 0.5,
+) -> float:
+    """Compute specificity (True Negative Rate) : TN/ (TN + FP)."""
+
+    if not (0.0 <= threshold <= 1.0):
+        raise ValueError("threshold must be between  0.0 and 1.0.")
+    y_t,y_p = _validate_inputs(y_true,y_prob,require_probabilities=True)
+    y_pred = (y_p >= threshold).astype(np.int64)
+
+    tn = int(np.sum((y_t == 0) & (y_pred == 0)))
+    fp = int(np.sum((y_t == 0) & (y_pred == 1)))
+
+    specificity = tn / (tn + fp) if  (tn + fp) > 0 else 0.0
+    return float(specificity)
+
+
