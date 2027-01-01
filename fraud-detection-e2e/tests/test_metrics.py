@@ -14,6 +14,7 @@ from src.metrics.imbalanced import (
     precision_at_k,
     precision_recall_f1,
     specificity_score,
+    f_beta_score,
 )
 
 
@@ -99,3 +100,25 @@ def test_specificity_score_zero_negatives() -> None:
     with pytest.raises(ValueError, match="threshold"):
         specificity_score([0, 1], [0.2, 0.8], threshold = 1.5)
 
+def test_f_beta_score_f1_equivalence() -> None:
+    y_true = [1, 1, 0, 0, 1]
+    y_prob = [0.9, 0.2, 0.8, 0.1, 0.7]
+    # At threshold= 0.5 -> y_pred = [1,0,1,0,1] -> TP=2, FP=1, FN=1 -> F1 = 4 /6
+    assert f_beta_score(y_true, y_prob, beta= 1.0, threshold = 0.5) == pytest.approx(2.0 / 3.0)
+
+def test_f_beta_score_recall_weighted_f2() -> None:
+    y_true = [1, 1, 0, 0, 1]
+    y_prob = [0.9, 0.2, 0.8, 0.1, 0.7]
+    # At threshold= 0.5 -> y_pred = [1,0,1,0,1] -> TP=2,FP=1,FN=1 ->F1 = 4 /6
+    assert f_beta_score(y_true,y_prob, beta=2.0, threshold=0.5) == pytest.approx(10.0 /15.0)
+
+def test_f_beta_score_zero_predictions_and_positives() -> None:
+    y_true = [0, 0, 0]
+    y_prob = [0.1, 0.2, 0.3]
+    assert f_beta_score(y_true,y_prob, beta= 2.0) == 0.0
+
+def test_f_beta_score_invalid_params() -> None:
+    with pytest.raises(ValueError,match="beta"):
+        f_beta_score([0, 1], [0.2, 0.8], beta=0.0)
+    with pytest.raises(ValueError, match="threshold"):
+        f_beta_score([0 , 1], [0.2, 0.8], beta=1.0,threshold= -0.1)

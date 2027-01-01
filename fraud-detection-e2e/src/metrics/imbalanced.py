@@ -125,3 +125,30 @@ def specificity_score(
     return float(specificity)
 
 
+def f_beta_score(
+    y_true: ArrayLike,
+    y_prob: ArrayLike,
+    beta: float = 1.0,
+    threshold: float = 0.5,
+) -> float:
+    """Compute binary F-beta score: (1 + beta^2) * p * R / (beta^2 * p + R)."""
+    if beta <= 0.0:
+        raise ValueError("beta must be strictly greater than 0.0")
+    if not (0.0 <= threshold <= 1.0):
+        raise ValueError("threshold must be between  0.0 and 1.0.")
+
+    y_t, y_p = _validate_inputs(y_true, y_prob, require_probabilities=True)
+    y_pred = (y_p >= threshold).astype(np.int64)
+
+    tp = int(np.sum((y_t == 1) & (y_pred == 1)))
+    fp = int(np.sum((y_t == 0) & (y_pred == 1)))
+    fn = int(np.sum((y_t == 1) & (y_pred == 0)))
+
+    beta_sq = beta **2
+    denom = (1.0 + beta_sq) * tp + beta_sq * fn + fp
+    #Using the formula above (direct confusion matrix formula) avoids intermediate 0 /0 edge cases
+    # when precision or recall is zero
+
+    if denom == 0.0:
+         return 0.0
+    return float(((1.0 + beta_sq) * tp) / denom)
